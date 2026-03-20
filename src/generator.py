@@ -50,12 +50,27 @@ MATCH (s:Entity {实例类型: '水闸'})-[:流向]->(r:Entity {name: '红阳河
 RETURN s.name AS result
 ```
 
-问题：查询某某水库的基本信息
+问题：哪条河流最终流向惠阳港？
 ```cypher
-MATCH (e:Entity {name: '某某水库', 实例类型: '水库'})
-RETURN e.name AS result
+MATCH (s:Entity)-[:流向]->(r:Entity {name: '惠阳港'})
+RETURN s.name AS result
 ```
 
+
+# 问题：查询某某水库的基本信息
+# ```cypher
+# MATCH (e:Entity {name: '某某水库', 实例类型: '水库'})
+# RETURN e.name AS result
+# ```
+
+
+
+
+问题：查询某某水库的基本信息
+```cypher
+MATCH (e:Entity {name: '某某水库'})
+RETURN e.name AS result
+```
 问题：查询某某河流流经哪些地区
 ```cypher
 MATCH (r:Entity {name: '某某河流'})-[:流经]->(a:Entity)

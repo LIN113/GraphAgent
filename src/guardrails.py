@@ -88,12 +88,12 @@ class Guardrails:
     def _check_labels(cls, cypher: str) -> None:
         """Check if all node labels are Entity."""
         # Match patterns like (:Entity), (n:Entity), (:Entity {props})
-        # This regex captures labels after colons in node patterns
-        label_pattern = r"\([^:]*:\s*(\w+)"
+        # Exclude relationship patterns like [:type] by not allowing ] and ) before :
+        label_pattern = r"\(([^:\])]*):\s*(\w+)"
         matches = re.finditer(label_pattern, cypher)
 
         for match in matches:
-            label = match.group(1)
+            label = match.group(2)
             if label not in cls.ALLOWED_LABELS:
                 raise GuardrailViolation(
                     GuardrailViolationType.INVALID_LABEL,

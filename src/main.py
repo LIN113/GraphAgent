@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from typing import List, Optional, Dict, Any
 import logging
 import sys
+import time
 from pathlib import Path
 
 # Add parent directory to path for direct execution
@@ -108,18 +109,25 @@ async def query_water_graph(request: QueryRequest) -> JSONResponse:
         Query response with Cypher, results, and formatted answer.
     """
     cypher_query = None
+    total_start = time.time()
 
     try:
         # Step 1: Generate Cypher from natural language
         logger.info(f"Generating Cypher for question: {request.question}")
+        gen_start = time.time()
         cypher_query = generator.generate(request.question)
-        logger.info(f"Generated Cypher: {cypher_query}")
+        gen_time = (time.time() - gen_start) * 1000
+        logger.info(f"Generated Cypher: {cypher_query} | Generator耗时: {gen_time:.2f}ms")
 
         # Step 2: Validate Cypher through guardrails
+        guard_start = time.time()
         try:
             Guardrails.validate(cypher_query)
+            guard_time = (time.time() - guard_start) * 1000
+            logger.info(f"Guardrails校验通过 | 耗时: {guard_time:.2f}ms")
         except GuardrailViolation as e:
-            logger.warning(f"Guardrail violation: {e.violation_type} - {e.message}")
+            guard_time = (time.time() - guard_start) * 1000
+            logger.warning(f"Guardrail violation: {e.violation_type} - {e.message} | 耗时: {guard_time:.2f}ms")
             return JSONResponse(
                 status_code=status.HTTP_403_FORBIDDEN,
                 content={
@@ -133,15 +141,25 @@ async def query_water_graph(request: QueryRequest) -> JSONResponse:
             )
 
         # Step 3: Execute Cypher query
+        exec_start = time.time()
         try:
             raw_results = executor.execute_with_retry(cypher_query)
+            exec_time = (time.time() - exec_start) * 1000
+            logger.info(f"Executor执行成功 | 结果数: {len(raw_results)} | 耗时: {exec_time:.2f}ms")
         except ExecutorError as e:
-            logger.error(f"Executor error: {e.message}")
+            exec_time = (time.time() - exec_start) * 1000
+            logger.error(f"Executor error: {e.message} | 耗时: {exec_time:.2f}ms")
             # Return empty results for syntax/execution errors
             raw_results = []
 
         # Step 4: Format answer
+        format_start = time.time()
         answer = format_answer(raw_results, request.question)
+        format_time = (time.time() - format_start) * 1000
+        logger.info(f"Format耗时: {format_time:.2f}ms")
+
+        total_time = (time.time() - total_start) * 1000
+        logger.info(f"总耗时: {total_time:.2f}ms (Generator: {gen_time:.2f}ms + Guardrails: {guard_time:.2f}ms + Executor: {exec_time:.2f}ms + Format: {format_time:.2f}ms)")
 
         return JSONResponse(
             status_code=status.HTTP_200_OK,
@@ -156,7 +174,8 @@ async def query_water_graph(request: QueryRequest) -> JSONResponse:
         )
 
     except Exception as e:
-        logger.exception(f"Unexpected error: {str(e)}")
+        total_time = (time.time() - total_start) * 1000
+        logger.exception(f"Unexpected error: {str(e)} | 总耗时: {total_time:.2f}ms")
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={
